@@ -326,6 +326,14 @@
       ((search "/get" topic)
        (publish-enable *broker* name)))))
 
+(defun is-day ()
+  "Is anyone asleep"
+  (let* ((start 9)
+         (end 20)
+         (current (time:timestamp-hour (time:now))))
+    (and (> current start)
+         (< current end))))
+
 (defun app-handle-temp (topic payload)
   "React to a temperature sensor value"
   (let* ((name (topic->object-name topic))
@@ -362,7 +370,7 @@
     (let ((humidity-min 47)
           (humidity-max 50))
       (cond
-        ((> humd humidity-max)
+        ((or (is-day) (> humd humidity-max))
          (progn
            (format t "[~A]: ~A > ~A -> humidifier [~A] OFF~%"
                    name humd humidity-max humidifier)
