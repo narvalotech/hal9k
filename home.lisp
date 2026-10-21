@@ -234,10 +234,10 @@
 ; New thermostat for rachel: 21
 ;  => 21 (5 bits, #x15, #o25, #b10101)
 
-(thermostat-value "rachel")
+;; (thermostat-value "rachel")
 ; Thermostat for rachel: 21
 ;  => 21 (5 bits, #x15, #o25, #b10101)
-(thermostat-value "noexist")
+;; (thermostat-value "noexist")
 ; [default] Thermostat for noexist: 20
 ;  => 20 (5 bits, #x14, #o24, #b10100)
 
