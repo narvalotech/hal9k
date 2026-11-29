@@ -331,8 +331,8 @@
   (let* ((start 9)
          (end 20)
          (current (time:timestamp-hour (time:now))))
-    (and (> current start)
-         (< current end))))
+    (and (>= current start)
+         (<= current end))))
 
 (defun app-handle-temp (topic payload)
   "React to a temperature sensor value"
@@ -367,8 +367,8 @@
                  name temp therm heater)
          (set-state *broker* heater t))))
 
-    (let ((humidity-min 47)
-          (humidity-max 50))
+    (let ((humidity-min 55)
+          (humidity-max 60))
       (cond
         ((or (is-day) (> humd humidity-max))
          (progn
