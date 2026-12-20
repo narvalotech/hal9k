@@ -123,9 +123,6 @@
 (defun app-handle-prise (topic payload)
   (null-route topic payload))
 
-(defun app-handle-light (topic payload)
-  (null-route topic payload))
-
 (defun app-handle-bridge/logging (topic payload)
   ;; null-route verbose logging messages
   (null-route topic payload))
@@ -410,11 +407,44 @@
 (defparameter *stationary-lights* '())
 (defparameter *all-lights* *stationary-lights*)
 
+(defun ends-with-number (fullname)
+  (digit-char-p (char fullname (- (length fullname) 1))))
+
+(defun name-no-number (fullname)
+  (let ((ungroupd
+          (when
+              (ends-with-number fullname)
+            (let ((end (search "-" fullname :from-end t)))
+              (when end
+                (subseq fullname 0 end))))))
+    (if ungroupd ungroupd fullname)))
+
+(defun group-lights (all-lights)
+  "Groups lights if they end with a digit."
+  (let ((groups (make-hash-table :test #'equalp)))
+    (loop for name in all-lights do
+      (push name (gethash (name-no-number name) groups)))
+    groups))
+
+(defparameter *all-light-groups* (group-lights *all-lights*))
+
+(defun set-group-state (broker all-groups group state)
+  (let ((match (gethash group all-groups)))
+    (when (> (length match) 1)
+      (loop for light in match do
+        (if (numberp state)
+            (set-brightness broker
+                            (format nil "z2m/light-~A" light) state)
+            (set-state broker
+                       (format nil "z2m/light-~A" light) state))))))
+
 (defun update-active-lights (lights)
   (setf *all-lights*
         (remove-duplicates (append *stationary-lights* lights)
                            :from-end t
-                           :test #'equalp)))
+                           :test #'equalp))
+  (setf *all-light-groups*
+        (group-lights *all-lights*)))
 
 (defun extract-friendly-name (device)
   (cdr (assoc :friendly--name device)))
@@ -434,11 +464,18 @@
 (defun app-handle-bridge/devices (topic payload)
   (store-lights payload))
 
+(defun hash-keys (table)
+  (let ((keys))
+    (maphash (lambda (k v)
+               (declare (ignore v))
+               (push k keys)) table)
+    (nreverse keys)))
+
 (defun app-handle-cached/lights/get (topic payload)
   (declare (ignore topic payload))
   (mqtt:publish *broker*
                 (format nil "z2m/cached/lights")
-                (format nil "~A" *all-lights*)))
+                (format nil "~A" (hash-keys *all-light-groups*))))
 
 (defun app-handle-cached/lights (topic payload)
   (null-route topic payload))
@@ -505,15 +542,14 @@
       ((is-on-off? action)
        (set-state *broker* light light-state)))))
 
-(defun make-switch-payload (action-string)
-  (json:encode-json-to-string
-   (list
-    (cons :battery 74)
-    (cons :linkquality 120)
-    (cons :action action-string))))
-
-(make-switch-payload "brightness_move_up")
- ; => "{\"battery\":74,\"linkquality\":120,\"action\":\"brightness_move_up\"}"
+(defun app-handle-light (topic payload)
+  (when (search "/set" topic)
+    (let* ((name (topic->object-name topic))
+           (light-state
+             (cond ((equalp "on" payload) t)
+                   ((equalp "off" payload) nil)
+                   ((parse-integer payload)))))
+      (set-group-state *broker* *all-light-groups* name light-state))))
 
 (format t "Done eval-ing~%")
 
@@ -528,8 +564,8 @@
 
 (defun slynk-server-running-p ()
   "Check if there is any active Slynk listener thread."
-  t)
-  ;; (some #'slynk-listener-thread-p (bt:all-threads)))
+  ;; t)
+  (some #'slynk-listener-thread-p (bt:all-threads)))
 
 (defparameter *home-server* "127.0.0.1")
 ;; (defparameter *home-server* "192.168.4.20")
