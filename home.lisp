@@ -393,6 +393,9 @@
   (declare (ignore topic))
   (setf *force-office* (equalp "on" payload)))
 
+(defun is-brightness-level? (action)
+  (search "brightness_move_to_level" action))
+
 (defun is-brightness-up? (action)
   (search "brightness_move_up" action))
 
@@ -535,6 +538,8 @@
           (set-state *broker* "z2m/light-tv" light-state))))
 
     (cond
+      ((is-brightness-level? action)
+       (set-brightness *broker* light (jv payload :action--level)))
       ((is-brightness-up? action)
        (set-brightness *broker* light 255))
       ((is-brightness-down? action)
