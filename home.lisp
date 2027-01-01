@@ -554,7 +554,9 @@
              (cond ((equalp "on" payload) t)
                    ((equalp "off" payload) nil)
                    ((parse-integer payload)))))
-      (set-group-state *broker* *all-light-groups* name light-state))))
+      (set-group-state *broker* *all-light-groups* name light-state)
+      (setf (gethash name *light-states*)
+            (list (get-ms) (not (null light-state)))))))
 
 (format t "Done eval-ing~%")
 
